@@ -35,6 +35,7 @@ import confetti from 'canvas-confetti';
 import { MotionPhotoCardStack } from './MotionPhotoCardStack';
 import { ScrollSpreadCardGallery } from './ScrollSpreadCardGallery';
 import { OpeningInvitationExperience } from './OpeningInvitationExperience';
+import { JotformRsvpEmbed } from './JotformRsvpEmbed';
 
 interface WeddingMicrositeProps {
   wedding: WeddingData;
@@ -285,6 +286,8 @@ export const WeddingMicrosite: React.FC<WeddingMicrositeProps> = ({
   const [generatedPass, setGeneratedPass] = useState<GuestInvitation | null>(null);
   const [editingGuestId, setEditingGuestId] = useState<string | null>(null);
   const [isDownloadingPass, setIsDownloadingPass] = useState(false);
+  const [activeRsvpTab, setActiveRsvpTab] = useState<'rsvp' | 'invitation'>('rsvp');
+  const [jotformSubmitted, setJotformSubmitted] = useState(false);
 
   // Active FAQ
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -1188,213 +1191,304 @@ export const WeddingMicrosite: React.FC<WeddingMicrositeProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white p-6 sm:p-10 rounded-2xl shadow-xl">
-                {generatedPass ? (
-                  <div className="text-center space-y-6">
-                    <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto shadow-sm">
-                      <Check className="w-6 h-6 text-emerald-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-editorial text-3xl text-[#292722]">
-                        Welcome, {generatedPass.fullName}!
-                      </h3>
-                      <p className="text-xs text-neutral-600 mt-1">
-                        Your personalized invitation pass (ID: {generatedPass.id}) has been created with admission QR code.
-                      </p>
-                    </div>
+              <div className="bg-white p-5 sm:p-8 rounded-2xl shadow-xl">
+                {/* 2-Step Switcher: Jotform Guest RSVP vs Personalized Invitation Download */}
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F3EDE2] rounded-xl mb-6 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveRsvpTab('rsvp')}
+                    className={`py-2.5 px-3 rounded-lg font-semibold tracking-wide transition-all min-h-[44px] whitespace-nowrap truncate cursor-pointer ${
+                      activeRsvpTab === 'rsvp'
+                        ? 'bg-[#292722] text-[#D4AF37] shadow-sm'
+                        : 'text-[#5A554E] hover:text-[#292722]'
+                    }`}
+                  >
+                    1. Guest RSVP Form
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveRsvpTab('invitation')}
+                    className={`py-2.5 px-3 rounded-lg font-semibold tracking-wide transition-all min-h-[44px] whitespace-nowrap truncate flex items-center justify-center gap-1.5 cursor-pointer ${
+                      activeRsvpTab === 'invitation'
+                        ? 'bg-[#292722] text-[#D4AF37] shadow-sm'
+                        : 'text-[#5A554E] hover:text-[#292722]'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>2. Download Invitation</span>
+                  </button>
+                </div>
 
-                    <div className="max-w-xl mx-auto">
-                      <InvitationCardPreview
-                        wedding={wedding}
-                        guestName={generatedPass.fullName}
-                        guestId={generatedPass.id}
-                        hasPlusOne={generatedPass.hasPlusOne}
-                        plusOneName={generatedPass.plusOneName}
-                        plusOneStatus={generatedPass.plusOneStatus || 'pending'}
-                        plusOneDietary={generatedPass.plusOneDietary}
-                        showPassSide={false}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-                      <button
-                        onClick={async () => {
-                          if (!generatedPass) return;
-                          try {
-                            setIsDownloadingPass(true);
-                            await downloadUnifiedInvitationPDF({
-                              wedding,
-                              guestName: generatedPass.fullName,
-                              guestId: generatedPass.id,
-                              hasPlusOne: generatedPass.hasPlusOne,
-                              plusOneName: generatedPass.plusOneName,
-                              plusOneStatus: generatedPass.plusOneStatus || 'confirmed',
-                              plusOneDietary: generatedPass.plusOneDietary,
-                              selectedEventIds: ['evt-benediction', 'evt-reception']
-                            });
-                          } catch (err) {
-                            console.error('Failed to download unified invitation PDF:', err);
-                          } finally {
-                            setIsDownloadingPass(false);
-                          }
-                        }}
-                        disabled={isDownloadingPass}
-                        className="px-4 py-2 bg-[#292722] text-white text-[11px] font-semibold uppercase tracking-wider rounded-full flex items-center gap-1.5 shadow-sm hover:bg-[#8C6D45] transition-colors disabled:opacity-50 cursor-pointer"
-                      >
-                        {isDownloadingPass ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 text-[#B59A72] animate-spin" />
-                            <span>Packaging Invitation...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Download className="w-3.5 h-3.5 text-[#B59A72]" />
-                            <span>Download Invitation PDF</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          const text = encodeURIComponent(
-                            `Here is my wedding invitation pass for ${wedding.partner1} & ${wedding.partner2}: https://${wedding.customDomain}/pass/${generatedPass.id}`
-                          );
-                          window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-                        }}
-                        className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold uppercase tracking-wider rounded-full flex items-center gap-1.5 shadow-sm transition-colors"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        Save to WhatsApp
-                      </button>
+                {/* Step 1: Official Embedded Jotform Wedding RSVP (kept mounted when switching tabs) */}
+                <div className={activeRsvpTab === 'rsvp' ? 'block' : 'hidden'}>
+                  {jotformSubmitted && (
+                    <div className="mb-5 p-4 bg-emerald-50 text-emerald-900 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs text-xs">
+                      <div className="flex items-center gap-2.5 text-left">
+                        <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>
+                          Thank you! Your reservation has been recorded. Download your personalized invitation pass next.
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingGuestId(generatedPass.id);
-                          setGeneratedPass(null);
-                        }}
-                        className="px-4 py-2 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 text-[11px] uppercase tracking-wider rounded-full shadow-xs transition-colors"
+                        onClick={() => setActiveRsvpTab('invitation')}
+                        className="px-4 py-2 bg-[#292722] hover:bg-[#8C6D45] text-white text-[11px] font-semibold uppercase tracking-wider rounded-full transition-colors whitespace-nowrap shrink-0 min-h-[40px] flex items-center gap-1.5 cursor-pointer"
                       >
-                        Edit Details
+                        <Download className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>Download Invitation</span>
                       </button>
                     </div>
+                  )}
+
+                  <JotformRsvpEmbed
+                    onSubmissionCompleted={() => {
+                      setJotformSubmitted(true);
+                      try {
+                        confetti({
+                          particleCount: 65,
+                          spread: 70,
+                          origin: { y: 0.6 },
+                          colors: ['#B59A72', '#D4AF37', '#FAF7F0', '#292722']
+                        });
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                  />
+
+                  <div className="mt-5 pt-4 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                    <span className="text-neutral-500">
+                      Finished submitting your RSVP?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveRsvpTab('invitation')}
+                      className="group px-4 py-2 bg-[#FAF7F0] hover:bg-[#8C6D45] text-[#292722] hover:text-white font-semibold rounded-full transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer shadow-xs"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#8C6D45] group-hover:text-white transition-colors" />
+                      <span>Personalize &amp; Download Invitation PDF</span>
+                    </button>
                   </div>
-                ) : (
-                  <form onSubmit={handleGenerateOnMicrosite} className="space-y-5 max-w-xl mx-auto text-xs">
-                    <div>
-                      <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
-                        Your Full Name <span className="text-[#8C6D45]">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                        placeholder="e.g. Alex Morgan"
-                        className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
-                      />
-                    </div>
+                </div>
 
-                    <div>
-                      <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
-                        Email Address (For pass confirmation)
-                      </label>
-                      <input
-                        type="email"
-                        value={guestEmail}
-                        onChange={(e) => setGuestEmail(e.target.value)}
-                        placeholder="alex@prestige.com"
-                        className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
-                      />
+                {/* Step 2: Personalized Invitation Card Preview & PDF Download */}
+                <div className={activeRsvpTab === 'invitation' ? 'block' : 'hidden'}>
+                  {jotformSubmitted && !generatedPass && (
+                    <div className="mb-5 p-3 bg-emerald-50 text-emerald-800 text-xs rounded-xl flex items-center gap-2 shadow-xs">
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>RSVP received via Jotform. Enter your name below to generate &amp; download your personal invitation PDF.</span>
                     </div>
+                  )}
 
-                    {/* RSVP Attendance Toggle */}
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setAttendance('attending')}
-                        className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all min-h-[44px] ${
-                          attendance === 'attending'
-                            ? 'bg-[#292722] text-[#D4AF37] shadow-md'
-                            : 'bg-[#FAF7F0] text-[#5A554E] hover:bg-neutral-100 shadow-xs'
-                        }`}
-                      >
-                        Joyfully Attending
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAttendance('declined')}
-                        className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all min-h-[44px] ${
-                          attendance === 'declined'
-                            ? 'bg-[#292722] text-[#D4AF37] shadow-md'
-                            : 'bg-[#FAF7F0] text-[#5A554E] hover:bg-neutral-100 shadow-xs'
-                        }`}
-                      >
-                        Regretfully Declining
-                      </button>
-                    </div>
+                  {generatedPass ? (
+                    <div className="text-center space-y-6">
+                      <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto shadow-sm">
+                        <Check className="w-6 h-6 text-emerald-600" />
+                      </div>
+                      <div>
+                        <h3 className="font-editorial text-3xl text-[#292722]">
+                          Welcome, {generatedPass.fullName}!
+                        </h3>
+                        <p className="text-xs text-neutral-600 mt-1">
+                          Your personalized invitation pass (ID: {generatedPass.id}) is ready with admission QR code.
+                        </p>
+                      </div>
 
-                    {/* Attendance Type Selector: I am Single vs I am Couple */}
-                    <div className="p-4 sm:p-5 bg-[#FAF7F0] rounded-2xl shadow-xs text-left">
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-[#292722] mb-2.5">
-                        Attendance Status <span className="text-[#8C6D45]">*</span>
-                      </label>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="max-w-xl mx-auto">
+                        <InvitationCardPreview
+                          wedding={wedding}
+                          guestName={generatedPass.fullName}
+                          guestId={generatedPass.id}
+                          hasPlusOne={generatedPass.hasPlusOne}
+                          plusOneName={generatedPass.plusOneName}
+                          plusOneStatus={generatedPass.plusOneStatus || 'pending'}
+                          plusOneDietary={generatedPass.plusOneDietary}
+                          showPassSide={false}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
                         <button
                           type="button"
-                          onClick={() => setAttendanceType('single')}
-                          className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
-                            attendanceType === 'single'
-                              ? 'bg-[#292722] text-[#FAF7F0] shadow-md'
-                              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-xs'
-                          }`}
+                          onClick={async () => {
+                            if (!generatedPass) return;
+                            try {
+                              setIsDownloadingPass(true);
+                              await downloadUnifiedInvitationPDF({
+                                wedding,
+                                guestName: generatedPass.fullName,
+                                guestId: generatedPass.id,
+                                hasPlusOne: generatedPass.hasPlusOne,
+                                plusOneName: generatedPass.plusOneName,
+                                plusOneStatus: generatedPass.plusOneStatus || 'confirmed',
+                                plusOneDietary: generatedPass.plusOneDietary,
+                                selectedEventIds: ['evt-benediction', 'evt-reception']
+                              });
+                            } catch (err) {
+                              console.error('Failed to download unified invitation PDF:', err);
+                            } finally {
+                              setIsDownloadingPass(false);
+                            }
+                          }}
+                          disabled={isDownloadingPass}
+                          className="px-4 py-2.5 bg-[#292722] text-white text-[11px] font-semibold uppercase tracking-wider rounded-full flex items-center gap-1.5 shadow-sm hover:bg-[#8C6D45] transition-colors disabled:opacity-50 cursor-pointer min-h-[44px]"
                         >
-                          <User className="w-4 h-4 text-[#D4AF37]" />
-                          <span>I am Single</span>
+                          {isDownloadingPass ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 text-[#B59A72] animate-spin" />
+                              <span>Packaging Invitation...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Download className="w-3.5 h-3.5 text-[#B59A72]" />
+                              <span>Download Invitation PDF</span>
+                            </>
+                          )}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setAttendanceType('couple')}
-                          className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
-                            attendanceType === 'couple'
-                              ? 'bg-[#8C6D45] text-white shadow-md'
-                              : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-xs'
-                          }`}
+                          onClick={() => {
+                            const text = encodeURIComponent(
+                              `Here is my wedding invitation pass for ${wedding.partner1} & ${wedding.partner2}: https://${wedding.customDomain}/pass/${generatedPass.id}`
+                            );
+                            window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+                          }}
+                          className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold uppercase tracking-wider rounded-full flex items-center gap-1.5 shadow-sm transition-colors min-h-[44px] cursor-pointer"
                         >
-                          <Users className="w-4 h-4 text-[#FAF7F0]" />
-                          <span>I am Couple</span>
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          Save to WhatsApp
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingGuestId(generatedPass.id);
+                            setGeneratedPass(null);
+                          }}
+                          className="px-4 py-2.5 bg-neutral-100 text-neutral-700 hover:bg-neutral-200 text-[11px] uppercase tracking-wider rounded-full shadow-xs transition-colors min-h-[44px] cursor-pointer"
+                        >
+                          Edit Details
                         </button>
                       </div>
-                      <p className="text-[11px] text-neutral-500 mt-2.5 italic">
-                        {attendanceType === 'single'
-                          ? 'Single Attendance · 1 seat reserved in your honour.'
-                          : 'Couple Attendance · 2 seats reserved in your honour.'}
-                      </p>
                     </div>
+                  ) : (
+                    <form onSubmit={handleGenerateOnMicrosite} className="space-y-5 max-w-xl mx-auto text-xs">
+                      <div>
+                        <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
+                          Your Full Name <span className="text-[#8C6D45]">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={guestName}
+                          onChange={(e) => setGuestName(e.target.value)}
+                          placeholder="e.g. Alex Morgan"
+                          className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
+                        />
+                      </div>
 
-                    {/* Primary Guest Dietary Requirements */}
-                    <div>
-                      <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
-                        Your Dietary / Meal Restrictions
-                      </label>
-                      <input
-                        type="text"
-                        value={dietary}
-                        onChange={(e) => setDietary(e.target.value)}
-                        placeholder="e.g. Gluten-free, vegetarian, seafood allergy"
-                        className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
-                      />
-                    </div>
+                      <div>
+                        <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
+                          Email Address (For pass confirmation)
+                        </label>
+                        <input
+                          type="email"
+                          value={guestEmail}
+                          onChange={(e) => setGuestEmail(e.target.value)}
+                          placeholder="alex@prestige.com"
+                          className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
+                        />
+                      </div>
 
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        className="w-full py-2.5 px-4 bg-[#292722] hover:bg-[#8C6D45] text-white text-[11px] font-semibold tracking-[0.16em] uppercase rounded-full transition-all shadow-md flex items-center justify-center gap-2"
-                      >
-                        <Check className="w-3.5 h-3.5 text-[#B59A72]" />
-                        <span>Generate Personalized Pass &amp; Confirm RSVP</span>
-                      </button>
-                    </div>
-                  </form>
-                )}
+                      {/* RSVP Attendance Toggle */}
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setAttendance('attending')}
+                          className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all min-h-[44px] ${
+                            attendance === 'attending'
+                              ? 'bg-[#292722] text-[#D4AF37] shadow-md'
+                              : 'bg-[#FAF7F0] text-[#5A554E] hover:bg-neutral-100 shadow-xs'
+                          }`}
+                        >
+                          Joyfully Attending
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAttendance('declined')}
+                          className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all min-h-[44px] ${
+                            attendance === 'declined'
+                              ? 'bg-[#292722] text-[#D4AF37] shadow-md'
+                              : 'bg-[#FAF7F0] text-[#5A554E] hover:bg-neutral-100 shadow-xs'
+                          }`}
+                        >
+                          Regretfully Declining
+                        </button>
+                      </div>
+
+                      {/* Attendance Type Selector: I am Single vs I am Couple */}
+                      <div className="p-4 sm:p-5 bg-[#FAF7F0] rounded-2xl shadow-xs text-left">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-[#292722] mb-2.5">
+                          Attendance Status <span className="text-[#8C6D45]">*</span>
+                        </label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceType('single')}
+                            className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
+                              attendanceType === 'single'
+                                ? 'bg-[#292722] text-[#FAF7F0] shadow-md'
+                                : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-xs'
+                            }`}
+                          >
+                            <User className="w-4 h-4 text-[#D4AF37]" />
+                            <span>I am Single</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAttendanceType('couple')}
+                            className={`py-3 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
+                              attendanceType === 'couple'
+                                ? 'bg-[#8C6D45] text-white shadow-md'
+                                : 'bg-white text-neutral-600 hover:bg-neutral-100 shadow-xs'
+                            }`}
+                          >
+                            <Users className="w-4 h-4 text-[#FAF7F0]" />
+                            <span>I am Couple</span>
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-2.5 italic">
+                          {attendanceType === 'single'
+                            ? 'Single Attendance · 1 seat reserved in your honour.'
+                            : 'Couple Attendance · 2 seats reserved in your honour.'}
+                        </p>
+                      </div>
+
+                      {/* Primary Guest Dietary Requirements */}
+                      <div>
+                        <label className="block font-semibold uppercase tracking-wider text-[#292722] mb-1.5">
+                          Your Dietary / Meal Restrictions
+                        </label>
+                        <input
+                          type="text"
+                          value={dietary}
+                          onChange={(e) => setDietary(e.target.value)}
+                          placeholder="e.g. Gluten-free, vegetarian, seafood allergy"
+                          className="w-full px-4 py-3 text-base sm:text-sm bg-[#F7F4EE] rounded-xl text-[#292722] focus:bg-white focus:ring-2 focus:ring-[#8C6D45]/40 shadow-xs border-0 outline-none transition-all"
+                        />
+                      </div>
+
+                      <div className="pt-2">
+                        <button
+                          type="submit"
+                          className="w-full py-3 px-4 bg-[#292722] hover:bg-[#8C6D45] text-white text-[11px] font-semibold tracking-[0.16em] uppercase rounded-full transition-all shadow-md flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#D4AF37]" />
+                          <span>Generate Personalized Invitation &amp; Download Pass</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
               </div>
             </div>
 
